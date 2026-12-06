@@ -10,10 +10,13 @@ mod handlers;
 mod repo;
 mod states;
 mod utils;
+pub mod music_searcher;
+pub mod app;
+pub mod app;
 
 use crate::adapter::postgres::PgStore;
 use crate::commands::Command;
-use crate::config::BotConfig;
+use crate::config::AppConfig;
 use crate::generation_controller::{ContentRephraser, GenerationController, ModelPool};
 use crate::handlers::root_handler::{
     ContentGenerator, DialogueStore, MediaStore, MessageStore, handle_command,
@@ -36,7 +39,7 @@ use crate::providers::Model;
 
 #[tokio::main]
 async fn main() {
-    let cfg = match BotConfig::new() {
+    let cfg = match AppConfig::new() {
         Ok(cfg) => cfg,
         Err(e) => {
             eprintln!("error happened configuring BOT: {}", e);
@@ -56,20 +59,6 @@ async fn main() {
         .await
         .expect("Failed to start webhook listener");
 
-    let gemini_gen = Arc::new(OpenAIClient::new(
-        Model::GEMINI_MODEL,
-        cfg.gemini_token.clone(),
-    )) as Arc<dyn ContentRephraser>;
-
-    let gemini_2_5_gen = Arc::new(OpenAIClient::new(
-        Model::GEMINI_2_5_FLASH_LITE_MODEL,
-        cfg.gemini_token,
-    )) as Arc<dyn ContentRephraser>;
-
-    let grok_gen = Arc::new(OpenAIClient::new(
-        Model::GROK_MODEL,
-        cfg.grok_token,
-    )) as Arc<dyn ContentRephraser>;
 
 
     let pg_pool = match PgStore::new(cfg.db_conn_str.as_str()).await {

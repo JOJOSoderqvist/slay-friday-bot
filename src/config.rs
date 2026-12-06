@@ -1,5 +1,5 @@
-use crate::errors::BotConfigError;
-use crate::errors::BotConfigError::{
+use crate::errors::AppConfigError;
+use crate::errors::AppConfigError::{
     BotTokenNotFound, DBURLNotFound, FailedToParseWebHookURL, GeminiTokenNotFound, InvalidPort,
     LogLevelNotFound, ParseLogLevelError, ReadPortError, WebHookURLNotFound, XAITokenNotFound,
 };
@@ -12,17 +12,18 @@ use teloxide::update_listeners::webhooks::Options;
 use tracing::Level;
 use url::Url;
 
-pub struct BotConfig {
+pub struct AppConfig {
     pub tg_token: String,
     pub grok_token: String,
     pub gemini_token: String,
     pub log_level: Level,
     pub db_conn_str: String,
-    pub webhook_options: Options,
+    pub socket_addr: SocketAddr,
+    pub webhook_url: Url
 }
 
-impl BotConfig {
-    pub fn new() -> Result<Self, BotConfigError> {
+impl AppConfig {
+    pub fn new() -> Result<Self, AppConfigError> {
         dotenv().ok();
         let tg_token = env::var("TELOXIDE_TOKEN").map_err(BotTokenNotFound)?;
 
@@ -48,13 +49,14 @@ impl BotConfig {
 
         let webhook_options = Options::new(addr, url);
 
-        Ok(BotConfig {
+        Ok(AppConfig {
             tg_token,
             grok_token,
             gemini_token,
             log_level,
             db_conn_str,
             webhook_options,
+            
         })
     }
 }

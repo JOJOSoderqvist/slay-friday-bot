@@ -85,7 +85,7 @@ pub enum InfraError {
 }
 
 #[derive(Error, Debug)]
-pub enum BotConfigError {
+pub enum AppConfigError {
     #[error("Failed to parse LOG_LEVEL: '{0}' is not a valid level")]
     ParseLogLevelError(String),
 
@@ -115,4 +115,7 @@ pub enum BotConfigError {
 
     #[error("Failed to parse webhook url: {0}")]
     FailedToParseWebHookURL(#[source] ParseError),
+
+    #[error("Failed to parse redirect url: {0}")]
+    FailedToParseRedirectURL(#[source] ParseError),
 }
