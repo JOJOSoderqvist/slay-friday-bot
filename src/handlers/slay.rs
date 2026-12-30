@@ -1,4 +1,3 @@
-use crate::MediaStore;
 use crate::commands::Command;
 use crate::errors::ApiError;
 use crate::handlers::add_media::trigger_add;
@@ -6,6 +5,7 @@ use crate::handlers::delete_media::trigger_delete;
 use crate::handlers::friday::friday;
 use crate::handlers::list_available_media::list_default;
 use crate::handlers::rename_media::trigger_rename;
+use crate::handlers::root_handler::MediaStore;
 use crate::handlers::root_handler::{ContentGenerator, DialogueStore, MessageStore, help};
 use crate::handlers::utils::get_user_id_from_option;
 use crate::utils::{reply_suggestions_keyboard, setup_inline_callback_keyboard};

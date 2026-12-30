@@ -150,4 +150,16 @@ pub enum AppConfigError {
 
     #[error("Failed to parse music searcher url: {0}")]
     FailedToParseMusicSearcherURL(#[source] ParseError),
+
+    #[error("URL for api share is not found")]
+    ApiShareURLNotFound(#[source] VarError),
+
+    #[error("Failed to parse api share url: {0}")]
+    FailedToParseApiShareURL(#[source] ParseError),
+
+    #[error("URL for api links is not found")]
+    ApiLinksURLNotFound(#[source] VarError),
+
+    #[error("Failed to parse api links url: {0}")]
+    FailedToParseApiLinksURL(#[source] ParseError),
 }

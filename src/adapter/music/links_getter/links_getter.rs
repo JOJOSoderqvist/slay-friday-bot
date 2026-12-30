@@ -4,7 +4,7 @@ use url::Url;
 use crate::{
     adapter::music::{
         common::{DEFAULT_SEARCHER_TIMEOUT, LinksGetter, SongInfo},
-        links_getter::dto::{GetLinksResponse, Links, ShareIDResponse},
+        links_getter::dto::{GetLinksResponse, ShareIDResponse},
     },
     errors::{
         ApiError::{
@@ -38,7 +38,7 @@ impl JamShareLinksGetter {
 
 #[async_trait]
 impl LinksGetter for JamShareLinksGetter {
-    async fn fetch_song_links(&self, link: Url) -> Result<SongInfo, ApiError> {
+    async fn fetch_song_info(&self, link: Url) -> Result<SongInfo, ApiError> {
         let share_id_resp = self
             .http_client
             .get(self.api_share_url.clone())
@@ -50,8 +50,7 @@ impl LinksGetter for JamShareLinksGetter {
             .await
             .map_err(FailedToDeserializeShareID)?;
 
-        let mut links_url = self.api_links_url.clone(); // Links url shoud NOT contain last "/"
-        links_url.set_path(&share_id_resp.share_id);
+        let links_url = self.api_links_url.join(&share_id_resp.share_id)?;
 
         let links_response = self
             .http_client

@@ -1,5 +1,6 @@
 use crate::errors::AppConfigError::{
-    self, FailedToParseMusicSearcherURL, MusicSearcherURLNotFound,
+    self, ApiLinksURLNotFound, ApiShareURLNotFound, FailedToParseApiLinksURL,
+    FailedToParseApiShareURL, FailedToParseMusicSearcherURL, MusicSearcherURLNotFound,
 };
 use crate::errors::AppConfigError::{
     BotTokenNotFound, DBURLNotFound, FailedToParseWebHookURL, GeminiTokenNotFound, InvalidPort,
@@ -22,6 +23,8 @@ pub struct AppConfig {
     pub db_conn_str: String,
     pub webhook_options: Options,
     pub music_searcher_url: Url,
+    pub api_share_url: Url,
+    pub api_links_url: Url,
 }
 
 impl AppConfig {
@@ -54,8 +57,17 @@ impl AppConfig {
 
         let music_searcher_url =
             env::var("MUSIC_SEARCHER_URL").map_err(MusicSearcherURLNotFound)?;
+
         let music_searcher_url =
             Url::parse(&music_searcher_url).map_err(FailedToParseMusicSearcherURL)?;
+
+        let api_share_url = env::var("API_SHARE_URL").map_err(ApiShareURLNotFound)?;
+
+        let api_share_url = Url::parse(&api_share_url).map_err(FailedToParseApiShareURL)?;
+
+        let api_links_url = env::var("API_LINKS_URL").map_err(ApiLinksURLNotFound)?;
+
+        let api_links_url = Url::parse(&api_links_url).map_err(FailedToParseApiLinksURL)?;
 
         Ok(AppConfig {
             tg_token,
@@ -65,6 +77,8 @@ impl AppConfig {
             db_conn_str,
             webhook_options,
             music_searcher_url,
+            api_share_url,
+            api_links_url,
         })
     }
 }

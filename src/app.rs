@@ -1,14 +1,27 @@
 use crate::AppConfig;
 use crate::adapter::generation::open_ai_sdk::OpenAIClient;
-use crate::generation_controller::{ContentRephraser, ModelPool};
+use crate::adapter::music::common::LinksGetter;
+use crate::adapter::music::links_getter::links_getter::JamShareLinksGetter;
+use crate::adapter::postgres::PgStore;
+use crate::commands::Command;
+use crate::errors::ApiError;
+use crate::generation_controller::{ContentRephraser, GenerationController, ModelPool};
+use crate::handlers::root_handler::{
+    ContentGenerator, DialogueStore, MediaStore, MessageStore, handle_command,
+};
+use crate::handlers::slay::inline_choice_callback;
+use crate::handlers::state_dispatcher::state_dispatcher;
 use crate::providers::Model;
-use axum::Router;
+use crate::repo::dialogue_storage::UserDialogueStorage;
+use crate::repo::media_storage_postgres::storage::PGMediaStorage;
+use crate::repo::message_history_storage::MessageHistoryStorage;
+use std::process;
 use std::sync::Arc;
+use teloxide::dispatching::DefaultKey;
 use teloxide::prelude::*;
 use teloxide::update_listeners::webhooks;
 
 pub struct BotApp {
-    router: Router,
     bot: Bot,
     cfg: AppConfig,
 }
@@ -17,21 +30,10 @@ impl BotApp {
     pub fn new(bot_cfg: AppConfig) -> Self {
         let bot = Bot::new(bot_cfg.tg_token.clone());
 
-        BotApp {
-            router: Router::new(),
-            bot,
-            cfg: bot_cfg,
-        }
+        BotApp { bot, cfg: bot_cfg }
     }
 
-    pub fn init_rest_router(&self) -> Router {
-        // TODO: do i need self??
-        Router::new()
-        // .route("/oauth/callback", handler![])
-    }
-
-    pub fn init_generators(&self) -> ModelPool {
-        // TODO: Many clones?
+    fn init_generators(&self) -> ModelPool {
         let gemini_gen = Arc::new(OpenAIClient::new(
             Model::GEMINI_MODEL,
             self.cfg.gemini_token.clone(),
@@ -50,26 +52,83 @@ impl BotApp {
         ModelPool::from(vec![gemini_gen, gemini_2_5_gen, grok_gen])
     }
 
+    async fn init_deps(&self) -> DependencyMap {
+        let generators = self.init_generators();
+
+        let generation_controller =
+            Arc::new(GenerationController::new(generators)) as Arc<dyn ContentGenerator>;
+
+        let dialogue_store = Arc::new(UserDialogueStorage::new()) as Arc<dyn DialogueStore>;
+
+        let pg_pool = match PgStore::new(self.cfg.db_conn_str.as_str()).await {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("error happened configuring sticker storage: {}", e);
+                process::exit(1);
+            }
+        };
+
+        let media_storage = Arc::new(PGMediaStorage::new(pg_pool)) as Arc<dyn MediaStore>;
+
+        let message_history_storage =
+            Arc::new(MessageHistoryStorage::new()) as Arc<dyn MessageStore>;
+
+        let links_getter = match JamShareLinksGetter::new(
+            self.cfg.api_share_url.clone(),
+            self.cfg.api_links_url.clone(),
+        ) {
+            Ok(getter) => Arc::new(getter) as Arc<dyn LinksGetter>,
+            Err(e) => {
+                eprintln!("error happened configuring links getter: {}", e);
+                process::exit(1)
+            }
+        };
+
+        dptree::deps![
+            generation_controller,
+            media_storage,
+            message_history_storage,
+            dialogue_store,
+            links_getter
+        ]
+    }
+
+    async fn init_dispatcher(&self) -> Dispatcher<Bot, ApiError, DefaultKey> {
+        let callback_handler = Update::filter_callback_query().endpoint(inline_choice_callback);
+
+        let command_handler = dptree::entry()
+            .filter_command::<Command>()
+            .endpoint(handle_command);
+
+        let message_handler = Update::filter_message()
+            .branch(command_handler)
+            .endpoint(state_dispatcher);
+
+        let handler = dptree::entry()
+            .branch(message_handler)
+            .branch(callback_handler);
+
+        let deps = self.init_deps().await;
+
+        Dispatcher::builder(self.bot.clone(), handler)
+            .enable_ctrlc_handler()
+            .default_handler(|_upd| async {})
+            .dependencies(deps)
+            .build()
+    }
+
     pub async fn serve(self) {
-        let rest_router = self.init_rest_router();
+        let mut dispatcher = self.init_dispatcher().await;
 
-        let wh_options_addr = self.cfg.webhook_options.address; // Use after move
-        let (_listener, stop_flag, webhook_router) =
-            webhooks::axum_to_router(self.bot.clone(), self.cfg.webhook_options)
-                .await
-                .expect("Failed to start webhook listener");
-
-        let app = rest_router.merge(webhook_router);
-
-        let tcp_listener = tokio::net::TcpListener::bind(wh_options_addr)
+        let listener = webhooks::axum(self.bot, self.cfg.webhook_options)
             .await
-            .unwrap();
+            .expect("Failed to start webhook listener");
 
-        tokio::spawn(async move {
-            axum::serve(tcp_listener, app)
-                .with_graceful_shutdown(stop_flag)
-                .await
-                .unwrap();
-        });
+        dispatcher
+            .dispatch_with_listener(
+                listener,
+                LoggingErrorHandler::with_custom_text("Error from webhook listener"),
+            )
+            .await;
     }
 }

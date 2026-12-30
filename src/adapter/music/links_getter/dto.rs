@@ -7,12 +7,13 @@ use crate::adapter::music::common::WANTED_PLATFORMS_IDS;
 #[derive(Debug, serde::Deserialize)]
 pub struct ShareIDResponse {
     pub share_id: String,
-    pub share_url: String,
+    #[serde(rename = "song_info")]
     pub share_id_song_info: ShareIdSongInfo,
 }
 
 #[derive(Debug, serde::Deserialize)]
 pub struct ShareIdSongInfo {
+    #[serde(rename = "name")]
     pub song_name: String,
     pub artists: Vec<String>,
     pub image_url: Url,

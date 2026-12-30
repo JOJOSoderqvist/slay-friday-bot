@@ -45,6 +45,10 @@ pub enum Command {
     aliases = ["delete", "remove"])]
     DeleteMedia,
 
+    #[command(rename="get_links", description = "Получить ссылки на трек на других стриминговых сервисах",
+    aliases = ["link", "links"])]
+    GetLinks(String),
+
     #[command(description = "Отмена операции в рамках диалога")]
     Cancel,
 }
@@ -62,6 +66,7 @@ impl Display for Command {
             Command::RenameMedia => "/rename",
             Command::DeleteMedia => "/delete",
             Command::Cancel => "/cancel",
+            Command::GetLinks(_) => "/link",
         })
     }
 }
@@ -81,6 +86,7 @@ impl FromStr for Command {
             "/list" => Ok(Command::ListMedia),
             "/rename" => Ok(Command::RenameMedia),
             "/cancel" => Ok(Command::Cancel),
+            "/link" => Ok(Command::GetLinks(String::default())),
             cmd => Err(CommandConversionError(format!("Unknown command: {}", cmd))),
         }
     }

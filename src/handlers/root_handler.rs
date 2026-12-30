@@ -1,14 +1,16 @@
+use crate::adapter::music::common::LinksGetter;
 use crate::commands::Command;
-use crate::providers::Model;
 use crate::errors::ApiError;
 use crate::handlers::add_media::trigger_add;
 use crate::handlers::delete_media::trigger_delete;
 use crate::handlers::friday::friday;
+use crate::handlers::get_links::get_song_links;
 use crate::handlers::get_media::get_media;
 use crate::handlers::list_available_media::list_default;
 use crate::handlers::model_info::model_info;
 use crate::handlers::rename_media::trigger_rename;
 use crate::handlers::slay::slay;
+use crate::providers::Model;
 use crate::repo::dialogue_storage::DialogueStorageKey;
 use crate::repo::media_storage_postgres::dto::MediaEntry;
 use crate::repo::message_history_storage::HistoryEntry;
@@ -64,7 +66,17 @@ pub trait DialogueStore: Send + Sync {
     fn update_dialogue(&self, key: DialogueStorageKey, new_state: State) -> Option<State>;
 }
 
-#[instrument(skip(bot, generator, cmd, msg, media_store, message_store, dialogue))]
+#[instrument(skip(
+    bot,
+    generator,
+    cmd,
+    msg,
+    media_store,
+    message_store,
+    dialogue,
+    links_getter
+))]
+#[allow(clippy::too_many_arguments)]
 pub async fn handle_command(
     bot: Bot,
     msg: Message,
@@ -73,6 +85,7 @@ pub async fn handle_command(
     media_store: Arc<dyn MediaStore>,
     message_store: Arc<dyn MessageStore>,
     dialogue: Arc<dyn DialogueStore>,
+    links_getter: Arc<dyn LinksGetter>,
 ) -> Result<(), ApiError> {
     match cmd {
         Command::Help => help(bot, msg.chat.id).await?,
@@ -93,6 +106,7 @@ pub async fn handle_command(
 
         Command::DeleteMedia => trigger_delete(bot, msg.chat.id, msg.from, dialogue).await?,
         Command::Slay => slay(bot, msg.chat.id, msg.from).await?,
+        Command::GetLinks(link) => get_song_links(bot, msg.chat.id, link, links_getter).await?,
     }
 
     Ok(())

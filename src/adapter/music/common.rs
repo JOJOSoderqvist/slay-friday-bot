@@ -11,6 +11,7 @@ pub const WANTED_PLATFORMS_IDS: [&str; 4] = ["apple", "spotify", "soundcloud", "
 
 pub type SongLinks = Vec<(String, String)>;
 
+#[derive(Debug)]
 pub struct SongInfo {
     pub song_name: String,
     pub artists: Vec<String>,
@@ -20,12 +21,12 @@ pub struct SongInfo {
 
 #[allow(clippy::double_must_use)]
 #[async_trait]
-pub trait MusicSearcher {
+pub trait MusicSearcher: Send + Sync {
     async fn search_by_term(&self, term: &str) -> Result<SearchTermResponse, ApiError>;
 }
 
 #[allow(clippy::double_must_use)]
 #[async_trait]
-pub trait LinksGetter {
-    async fn fetch_song_links(&self, link: Url) -> Result<SongInfo, ApiError>;
+pub trait LinksGetter: Send + Sync {
+    async fn fetch_song_info(&self, link: Url) -> Result<SongInfo, ApiError>;
 }
