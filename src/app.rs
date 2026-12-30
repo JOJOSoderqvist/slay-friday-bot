@@ -4,38 +4,34 @@ use crate::generation_controller::{ContentRephraser, ModelPool};
 use crate::providers::Model;
 use axum::Router;
 use std::sync::Arc;
-use teloxide::handler;
 use teloxide::prelude::*;
 use teloxide::update_listeners::webhooks;
-use teloxide::update_listeners::webhooks::{axum_no_setup, Options};
 
 pub struct BotApp {
     router: Router,
     bot: Bot,
     cfg: AppConfig,
-    webhook_options: Options
 }
 
 impl BotApp {
     pub fn new(bot_cfg: AppConfig) -> Self {
         let bot = Bot::new(bot_cfg.tg_token.clone());
-        let webhook_options = Options::new(bot_cfg.socket_addr, bot_cfg.webhook_url.clone()); // TODO: clone xddd
 
         BotApp {
             router: Router::new(),
             bot,
             cfg: bot_cfg,
-            webhook_options,
         }
     }
 
-    pub fn init_rest_router(&self) -> Router { // TODO: do i need self??
+    pub fn init_rest_router(&self) -> Router {
+        // TODO: do i need self??
         Router::new()
-            .route("/oauth/callback", handler![])
+        // .route("/oauth/callback", handler![])
     }
 
     pub fn init_generators(&self) -> ModelPool {
-
+        // TODO: Many clones?
         let gemini_gen = Arc::new(OpenAIClient::new(
             Model::GEMINI_MODEL,
             self.cfg.gemini_token.clone(),
@@ -43,27 +39,31 @@ impl BotApp {
 
         let gemini_2_5_gen = Arc::new(OpenAIClient::new(
             Model::GEMINI_2_5_FLASH_LITE_MODEL,
-            self.cfg.gemini_token,
+            self.cfg.gemini_token.clone(),
         )) as Arc<dyn ContentRephraser>;
 
         let grok_gen = Arc::new(OpenAIClient::new(
             Model::GROK_MODEL,
-            self.cfg.grok_token,
+            self.cfg.grok_token.clone(),
         )) as Arc<dyn ContentRephraser>;
 
-        ModelPool::from(Vec::from([gemini_gen, gemini_2_5_gen, grok_gen])) // TODO:  Why is vec![] aint working tho?
+        ModelPool::from(vec![gemini_gen, gemini_2_5_gen, grok_gen])
     }
 
-    pub async fn serve(&self) {
-        let (mut listener, stop_flag, webhook_router) =
-            webhooks::axum_to_router(self.bot.clone(), self.webhook_options)
+    pub async fn serve(self) {
+        let rest_router = self.init_rest_router();
+
+        let wh_options_addr = self.cfg.webhook_options.address; // Use after move
+        let (_listener, stop_flag, webhook_router) =
+            webhooks::axum_to_router(self.bot.clone(), self.cfg.webhook_options)
+                .await
+                .expect("Failed to start webhook listener");
+
+        let app = rest_router.merge(webhook_router);
+
+        let tcp_listener = tokio::net::TcpListener::bind(wh_options_addr)
             .await
-            .expect("Failed to start webhook listener");
-
-        let app = BotApp::init_rest_router(self)
-            .merge(webhook_router);
-
-        let tcp_listener = tokio::net::TcpListener::bind(self.cfg.).await.unwrap();
+            .unwrap();
 
         tokio::spawn(async move {
             axum::serve(tcp_listener, app)
@@ -71,6 +71,5 @@ impl BotApp {
                 .await
                 .unwrap();
         });
-
     }
 }

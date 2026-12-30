@@ -1,23 +1,22 @@
 mod adapter;
+pub mod app;
 mod commands;
-mod providers;
 mod config;
 mod constants;
 mod content_rephraser;
 mod errors;
 mod generation_controller;
 mod handlers;
+pub mod music_searcher;
+mod providers;
 mod repo;
 mod states;
 mod utils;
-pub mod music_searcher;
-pub mod app;
-pub mod app;
 
 use crate::adapter::postgres::PgStore;
 use crate::commands::Command;
 use crate::config::AppConfig;
-use crate::generation_controller::{ContentRephraser, GenerationController, ModelPool};
+use crate::generation_controller::{GenerationController, ModelPool};
 use crate::handlers::root_handler::{
     ContentGenerator, DialogueStore, MediaStore, MessageStore, handle_command,
 };
@@ -34,8 +33,6 @@ use teloxide::update_listeners::webhooks;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, fmt};
-use crate::adapter::generation::open_ai_sdk::OpenAIClient;
-use crate::providers::Model;
 
 #[tokio::main]
 async fn main() {
@@ -54,12 +51,9 @@ async fn main() {
 
     let bot = Bot::new(cfg.tg_token);
 
-
     let listener = webhooks::axum(bot.clone(), cfg.webhook_options)
         .await
         .expect("Failed to start webhook listener");
-
-
 
     let pg_pool = match PgStore::new(cfg.db_conn_str.as_str()).await {
         Ok(s) => s,
@@ -104,6 +98,9 @@ async fn main() {
         .enable_ctrlc_handler()
         .default_handler(|_upd| async {})
         .build()
-        .dispatch_with_listener(listener, LoggingErrorHandler::with_custom_text("Error from webhook listener"))
+        .dispatch_with_listener(
+            listener,
+            LoggingErrorHandler::with_custom_text("Error from webhook listener"),
+        )
         .await;
 }

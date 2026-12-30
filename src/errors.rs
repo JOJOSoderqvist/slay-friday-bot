@@ -1,15 +1,14 @@
+use async_openai::error::OpenAIError;
 use sqlx::migrate::MigrateError;
 use std::env::VarError;
 use std::num::ParseIntError;
 use teloxide::RequestError;
 use teloxide::dispatching::dialogue::InMemStorageError;
 use thiserror::Error;
-use async_openai::error::OpenAIError;
 use url::ParseError;
 
 #[derive(Error, Debug)]
 pub enum ApiError {
-
     #[error("Failed to parse URL: {0}")]
     ParseUrlError(#[from] url::ParseError),
 
@@ -51,6 +50,27 @@ pub enum ApiError {
 
     #[error("infra error happened {0}")]
     InfraError(#[from] InfraError),
+
+    #[error("init error happened {0}")]
+    InitError(#[from] InitError),
+
+    #[error("Failed to get searcher response {0}")]
+    GetTermError(#[source] reqwest::Error),
+
+    #[error("Failed to get share url {0}")]
+    GetShareURLError(#[source] reqwest::Error),
+
+    #[error("Failed to get music links {0}")]
+    GetLinksURLError(#[source] reqwest::Error),
+
+    #[error("Failed to deserialise searcher response {0}")]
+    FailedToDeserializeSearcherResponse(#[source] reqwest::Error),
+
+    #[error("Failed to deserialise share id {0}")]
+    FailedToDeserializeShareID(#[source] reqwest::Error),
+
+    #[error("Failed to deserialise links response {0}")]
+    FailedToDeserializeLinksResponse(#[source] reqwest::Error),
 }
 
 #[derive(Error, Debug)]
@@ -73,6 +93,15 @@ pub enum RepoError {
 
     #[error("DB error happened {0}")]
     DBError(#[source] sqlx_core::error::Error),
+}
+
+#[derive(Error, Debug)]
+pub enum InitError {
+    #[error("Failed to init searcher client {0}")]
+    FailedToInitSearcher(#[source] reqwest::Error),
+
+    #[error("Failed to init links getter client {0}")]
+    FailedToInitLinksGetter(#[source] reqwest::Error),
 }
 
 #[derive(Error, Debug)]
@@ -116,6 +145,9 @@ pub enum AppConfigError {
     #[error("Failed to parse webhook url: {0}")]
     FailedToParseWebHookURL(#[source] ParseError),
 
-    #[error("Failed to parse redirect url: {0}")]
-    FailedToParseRedirectURL(#[source] ParseError),
+    #[error("URL for music searcher is not found")]
+    MusicSearcherURLNotFound(#[source] VarError),
+
+    #[error("Failed to parse music searcher url: {0}")]
+    FailedToParseMusicSearcherURL(#[source] ParseError),
 }

@@ -1,4 +1,6 @@
-use crate::errors::AppConfigError;
+use crate::errors::AppConfigError::{
+    self, FailedToParseMusicSearcherURL, MusicSearcherURLNotFound,
+};
 use crate::errors::AppConfigError::{
     BotTokenNotFound, DBURLNotFound, FailedToParseWebHookURL, GeminiTokenNotFound, InvalidPort,
     LogLevelNotFound, ParseLogLevelError, ReadPortError, WebHookURLNotFound, XAITokenNotFound,
@@ -18,8 +20,8 @@ pub struct AppConfig {
     pub gemini_token: String,
     pub log_level: Level,
     pub db_conn_str: String,
-    pub socket_addr: SocketAddr,
-    pub webhook_url: Url
+    pub webhook_options: Options,
+    pub music_searcher_url: Url,
 }
 
 impl AppConfig {
@@ -43,11 +45,17 @@ impl AppConfig {
             Err(env::VarError::NotPresent) => 8080,
             Err(err) => return Err(ReadPortError(err)),
         };
+
         let addr: SocketAddr = ([0, 0, 0, 0], port).into();
         let url = env::var("WEBHOOK_APP_URL").map_err(WebHookURLNotFound)?;
         let url = Url::parse(&url).map_err(FailedToParseWebHookURL)?;
 
         let webhook_options = Options::new(addr, url);
+
+        let music_searcher_url =
+            env::var("MUSIC_SEARCHER_URL").map_err(MusicSearcherURLNotFound)?;
+        let music_searcher_url =
+            Url::parse(&music_searcher_url).map_err(FailedToParseMusicSearcherURL)?;
 
         Ok(AppConfig {
             tg_token,
@@ -56,7 +64,7 @@ impl AppConfig {
             log_level,
             db_conn_str,
             webhook_options,
-            
+            music_searcher_url,
         })
     }
 }
