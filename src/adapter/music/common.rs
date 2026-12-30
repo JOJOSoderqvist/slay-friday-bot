@@ -9,7 +9,7 @@ pub const DEFAULT_SEARCHER_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub const WANTED_PLATFORMS_IDS: [&str; 4] = ["apple", "spotify", "soundcloud", "yandex"];
 
-pub type SongLinks = Vec<(String, String)>;
+pub type SongLinks = Vec<(String, Url)>;
 
 #[derive(Debug)]
 pub struct SongInfo {

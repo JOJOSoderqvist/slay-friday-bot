@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use url::Url;
 
-use crate::adapter::music::common::WANTED_PLATFORMS_IDS;
+use crate::adapter::music::common::{SongLinks, WANTED_PLATFORMS_IDS};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct ShareIDResponse {
@@ -32,7 +32,7 @@ pub struct PlatformLink {
 }
 
 impl GetLinksResponse {
-    pub fn get_song_links(&self) -> Vec<(String, String)> {
+    pub fn get_song_links(&self) -> SongLinks {
         self.links
             .values()
             .filter(|entry| WANTED_PLATFORMS_IDS.contains(&entry.platform_id.as_str()))
@@ -40,7 +40,7 @@ impl GetLinksResponse {
                 entry
                     .url
                     .as_ref()
-                    .map(|url| (entry.platform.clone(), url.to_string()))
+                    .map(|url| (entry.platform.clone(), url.clone()))
             })
             .collect()
     }
