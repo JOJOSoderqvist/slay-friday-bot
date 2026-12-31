@@ -1,15 +1,11 @@
 use std::sync::Arc;
 
-use teloxide::{
-    Bot,
-    payloads::SendPhotoSetters,
-    requests::Requester,
-    types::{ChatId, InputFile},
-};
+use teloxide::{Bot, payloads::EditMessageReplyMarkupSetters, requests::Requester, types::ChatId};
 use url::Url;
 
 use crate::{
-    adapter::music::common::LinksGetter, errors::ApiError, utils::setup_inline_links_keyboard,
+    adapter::music::common::LinksGetter, errors::ApiError, handlers::utils::prepare_song_photo,
+    utils::setup_inline_links_keyboard,
 };
 
 pub async fn get_song_links(
@@ -36,27 +32,46 @@ pub async fn get_song_links(
         }
     };
 
-    let song_info = links_getter.fetch_song_info(parsed_link).await?;
-    let links_keyboard = match setup_inline_links_keyboard(&song_info.links) {
-        Some(keyboard) => keyboard,
-        None => {
-            bot.send_message(
-                msg_chat_id,
-                "Ссылок на другие стриминговые сервисы не найдено",
-            )
+    send_song_links(&bot, msg_chat_id, parsed_link, links_getter.as_ref()).await
+}
+
+pub async fn send_song_links(
+    bot: &Bot,
+    chat_id: ChatId,
+    link: Url,
+    links_getter: &dyn LinksGetter,
+) -> Result<(), ApiError> {
+    let mut song_info = links_getter.fetch_song_info(link).await?;
+    let keyboard = song_info
+        .links
+        .wait_for(|links| !links.is_empty())
+        .await
+        .ok()
+        .and_then(|links| setup_inline_links_keyboard(&links));
+    let Some(keyboard) = keyboard else {
+        bot.send_message(chat_id, "Ссылок на другие стриминговые сервисы не найдено")
             .await?;
-            return Ok(());
-        }
+        return Ok(());
     };
 
-    bot.send_photo(msg_chat_id, InputFile::url(song_info.image_url))
-        .caption(format!(
-            "{} - {}",
-            song_info.artists.join(","),
-            song_info.song_name
-        ))
-        .reply_markup(links_keyboard)
-        .await?;
-
+    let message_id = prepare_song_photo(bot, chat_id, &song_info, keyboard)
+        .await?
+        .id;
+    let mut links = song_info.links;
+    let bot = bot.clone();
+    tokio::spawn(async move {
+        while links.changed().await.is_ok() {
+            let keyboard = setup_inline_links_keyboard(&links.borrow_and_update());
+            if let Some(keyboard) = keyboard
+                && let Err(error) = bot
+                    .edit_message_reply_markup(chat_id, message_id)
+                    .reply_markup(keyboard)
+                    .await
+            {
+                tracing::warn!(%error, "Failed to update song links in Telegram");
+                break;
+            }
+        }
+    });
     Ok(())
 }

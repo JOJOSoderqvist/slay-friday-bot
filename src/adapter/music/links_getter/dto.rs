@@ -22,6 +22,8 @@ pub struct ShareIdSongInfo {
 #[derive(Debug, serde::Deserialize)]
 pub struct GetLinksResponse {
     pub links: BTreeMap<String, PlatformLink>,
+    #[serde(default)]
+    pub loading: bool,
 }
 
 #[derive(Debug, serde::Deserialize)]

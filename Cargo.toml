@@ -26,3 +26,4 @@ sqlx-core = "0.8.6"
 async-openai = { version = "0.43.0", features = ["full"] }
 reqwest = { version = "0.13.5", features = ["json", "query"] }
 axum = "0.8.9"
+moka = { version = "0.12", default-features = false, features = ["future"] }

@@ -6,8 +6,6 @@ use teloxide::types::{
 };
 use url::Url;
 
-use crate::adapter::music::common::SongLinks;
-
 const DEFAULT_REPLY_KEYBOARD_CHUNK_SIZE: usize = 3;
 const DEFAULT_INLINE_KEYBOARD_CHUNK_SIZE: usize = 4;
 

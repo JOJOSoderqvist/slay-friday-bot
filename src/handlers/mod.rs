@@ -7,6 +7,7 @@ mod list_available_media;
 mod model_info;
 mod rename_media;
 pub mod root_handler;
+pub mod search_song;
 pub mod slay;
 pub mod state_dispatcher;
 mod utils;

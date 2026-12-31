@@ -1,25 +1,31 @@
 use crate::AppConfig;
-use crate::adapter::generation::open_ai_sdk::OpenAIClient;
-use crate::adapter::music::common::LinksGetter;
-use crate::adapter::music::links_getter::links_getter::JamShareLinksGetter;
-use crate::adapter::postgres::PgStore;
+use crate::adapter::music::common::MusicSearcher;
+use crate::adapter::{
+    generation::open_ai_sdk::OpenAIClient,
+    moka::TrackSearchCache,
+    music::{
+        common::LinksGetter, links_getter::links_getter::JamShareLinksGetter,
+        searcher::ITunesMusicSearcher,
+    },
+    postgres::PgStore,
+};
 use crate::commands::Command;
 use crate::errors::ApiError;
 use crate::generation_controller::{ContentRephraser, GenerationController, ModelPool};
-use crate::handlers::root_handler::{
-    ContentGenerator, DialogueStore, MediaStore, MessageStore, handle_command,
+use crate::handlers::{
+    root_handler::{ContentGenerator, DialogueStore, MediaStore, MessageStore, handle_command},
+    search_song::{TRACK_CALLBACK_PREFIX, select_track},
+    slay::inline_choice_callback,
+    state_dispatcher::state_dispatcher,
 };
-use crate::handlers::slay::inline_choice_callback;
-use crate::handlers::state_dispatcher::state_dispatcher;
 use crate::providers::Model;
-use crate::repo::dialogue_storage::UserDialogueStorage;
-use crate::repo::media_storage_postgres::storage::PGMediaStorage;
-use crate::repo::message_history_storage::MessageHistoryStorage;
+use crate::repo::{
+    dialogue_storage::UserDialogueStorage, media_storage_postgres::storage::PGMediaStorage,
+    message_history_storage::MessageHistoryStorage,
+};
 use std::process;
 use std::sync::Arc;
-use teloxide::dispatching::DefaultKey;
-use teloxide::prelude::*;
-use teloxide::update_listeners::webhooks;
+use teloxide::{dispatching::DefaultKey, prelude::*, update_listeners::webhooks};
 
 pub struct BotApp {
     bot: Bot,
@@ -84,17 +90,36 @@ impl BotApp {
             }
         };
 
+        let song_searcher = match ITunesMusicSearcher::new(self.cfg.music_searcher_url.clone()) {
+            Ok(searcher) => Arc::new(searcher) as Arc<dyn MusicSearcher>,
+            Err(e) => {
+                eprintln!("error happened configuring music searcher: {}", e);
+                process::exit(1)
+            }
+        };
+
         dptree::deps![
             generation_controller,
             media_storage,
             message_history_storage,
             dialogue_store,
-            links_getter
+            links_getter,
+            song_searcher,
+            TrackSearchCache::default()
         ]
     }
 
     async fn init_dispatcher(&self) -> Dispatcher<Bot, ApiError, DefaultKey> {
-        let callback_handler = Update::filter_callback_query().endpoint(inline_choice_callback);
+        let track_callback = dptree::filter(|query: CallbackQuery| {
+            query
+                .data
+                .as_deref()
+                .is_some_and(|data| data.starts_with(TRACK_CALLBACK_PREFIX))
+        })
+        .endpoint(select_track);
+        let callback_handler = Update::filter_callback_query()
+            .branch(track_callback)
+            .endpoint(inline_choice_callback);
 
         let command_handler = dptree::entry()
             .filter_command::<Command>()

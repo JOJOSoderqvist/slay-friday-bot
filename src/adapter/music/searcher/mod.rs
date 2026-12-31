@@ -1,2 +1,4 @@
-pub mod searcher;
-pub mod dto;
+mod dto;
+mod itunes;
+
+pub use itunes::ITunesMusicSearcher;
