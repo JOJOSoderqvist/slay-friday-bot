@@ -1,15 +1,14 @@
+use async_openai::error::OpenAIError;
 use sqlx::migrate::MigrateError;
 use std::env::VarError;
 use std::num::ParseIntError;
 use teloxide::RequestError;
 use teloxide::dispatching::dialogue::InMemStorageError;
 use thiserror::Error;
-use async_openai::error::OpenAIError;
 use url::ParseError;
 
 #[derive(Error, Debug)]
 pub enum ApiError {
-
     #[error("Failed to parse URL: {0}")]
     ParseUrlError(#[from] url::ParseError),
 
@@ -51,6 +50,27 @@ pub enum ApiError {
 
     #[error("infra error happened {0}")]
     InfraError(#[from] InfraError),
+
+    #[error("init error happened {0}")]
+    InitError(#[from] InitError),
+
+    #[error("Failed to get searcher response {0}")]
+    GetTermError(#[source] reqwest::Error),
+
+    #[error("Failed to get share url {0}")]
+    GetShareURLError(#[source] reqwest::Error),
+
+    #[error("Failed to get music links {0}")]
+    GetLinksURLError(#[source] reqwest::Error),
+
+    #[error("Failed to deserialise searcher response {0}")]
+    FailedToDeserializeSearcherResponse(#[source] reqwest::Error),
+
+    #[error("Failed to deserialise share id {0}")]
+    FailedToDeserializeShareID(#[source] reqwest::Error),
+
+    #[error("Failed to deserialise links response {0}")]
+    FailedToDeserializeLinksResponse(#[source] reqwest::Error),
 }
 
 #[derive(Error, Debug)]
@@ -76,6 +96,15 @@ pub enum RepoError {
 }
 
 #[derive(Error, Debug)]
+pub enum InitError {
+    #[error("Failed to init searcher client {0}")]
+    FailedToInitSearcher(#[source] reqwest::Error),
+
+    #[error("Failed to init links getter client {0}")]
+    FailedToInitLinksGetter(#[source] reqwest::Error),
+}
+
+#[derive(Error, Debug)]
 pub enum InfraError {
     #[error("Failed to connect to Postgres {0}")]
     PGConnectError(#[source] sqlx::Error),
@@ -85,7 +114,7 @@ pub enum InfraError {
 }
 
 #[derive(Error, Debug)]
-pub enum BotConfigError {
+pub enum AppConfigError {
     #[error("Failed to parse LOG_LEVEL: '{0}' is not a valid level")]
     ParseLogLevelError(String),
 
@@ -115,4 +144,22 @@ pub enum BotConfigError {
 
     #[error("Failed to parse webhook url: {0}")]
     FailedToParseWebHookURL(#[source] ParseError),
+
+    #[error("URL for music searcher is not found")]
+    MusicSearcherURLNotFound(#[source] VarError),
+
+    #[error("Failed to parse music searcher url: {0}")]
+    FailedToParseMusicSearcherURL(#[source] ParseError),
+
+    #[error("URL for api share is not found")]
+    ApiShareURLNotFound(#[source] VarError),
+
+    #[error("Failed to parse api share url: {0}")]
+    FailedToParseApiShareURL(#[source] ParseError),
+
+    #[error("URL for api links is not found")]
+    ApiLinksURLNotFound(#[source] VarError),
+
+    #[error("Failed to parse api links url: {0}")]
+    FailedToParseApiLinksURL(#[source] ParseError),
 }

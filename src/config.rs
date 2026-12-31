@@ -1,5 +1,8 @@
-use crate::errors::BotConfigError;
-use crate::errors::BotConfigError::{
+use crate::errors::AppConfigError::{
+    self, ApiLinksURLNotFound, ApiShareURLNotFound, FailedToParseApiLinksURL,
+    FailedToParseApiShareURL, FailedToParseMusicSearcherURL, MusicSearcherURLNotFound,
+};
+use crate::errors::AppConfigError::{
     BotTokenNotFound, DBURLNotFound, FailedToParseWebHookURL, GeminiTokenNotFound, InvalidPort,
     LogLevelNotFound, ParseLogLevelError, ReadPortError, WebHookURLNotFound, XAITokenNotFound,
 };
@@ -12,17 +15,20 @@ use teloxide::update_listeners::webhooks::Options;
 use tracing::Level;
 use url::Url;
 
-pub struct BotConfig {
+pub struct AppConfig {
     pub tg_token: String,
     pub grok_token: String,
     pub gemini_token: String,
     pub log_level: Level,
     pub db_conn_str: String,
     pub webhook_options: Options,
+    pub music_searcher_url: Url,
+    pub api_share_url: Url,
+    pub api_links_url: Url,
 }
 
-impl BotConfig {
-    pub fn new() -> Result<Self, BotConfigError> {
+impl AppConfig {
+    pub fn new() -> Result<Self, AppConfigError> {
         dotenv().ok();
         let tg_token = env::var("TELOXIDE_TOKEN").map_err(BotTokenNotFound)?;
 
@@ -42,19 +48,37 @@ impl BotConfig {
             Err(env::VarError::NotPresent) => 8080,
             Err(err) => return Err(ReadPortError(err)),
         };
+
         let addr: SocketAddr = ([0, 0, 0, 0], port).into();
         let url = env::var("WEBHOOK_APP_URL").map_err(WebHookURLNotFound)?;
         let url = Url::parse(&url).map_err(FailedToParseWebHookURL)?;
 
         let webhook_options = Options::new(addr, url);
 
-        Ok(BotConfig {
+        let music_searcher_url =
+            env::var("MUSIC_SEARCHER_URL").map_err(MusicSearcherURLNotFound)?;
+
+        let music_searcher_url =
+            Url::parse(&music_searcher_url).map_err(FailedToParseMusicSearcherURL)?;
+
+        let api_share_url = env::var("API_SHARE_URL").map_err(ApiShareURLNotFound)?;
+
+        let api_share_url = Url::parse(&api_share_url).map_err(FailedToParseApiShareURL)?;
+
+        let api_links_url = env::var("API_LINKS_URL").map_err(ApiLinksURLNotFound)?;
+
+        let api_links_url = Url::parse(&api_links_url).map_err(FailedToParseApiLinksURL)?;
+
+        Ok(AppConfig {
             tg_token,
             grok_token,
             gemini_token,
             log_level,
             db_conn_str,
             webhook_options,
+            music_searcher_url,
+            api_share_url,
+            api_links_url,
         })
     }
 }

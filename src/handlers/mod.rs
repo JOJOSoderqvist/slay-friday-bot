@@ -1,11 +1,13 @@
-pub mod add_media;
+mod add_media;
 mod delete_media;
 mod friday;
+mod get_links;
 mod get_media;
 mod list_available_media;
 mod model_info;
-pub mod rename_media;
+mod rename_media;
 pub mod root_handler;
+pub mod search_song;
 pub mod slay;
 pub mod state_dispatcher;
 mod utils;

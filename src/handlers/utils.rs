@@ -1,9 +1,12 @@
-use crate::handlers::root_handler::DialogueStore;
 use crate::repo::dialogue_storage::DialogueStorageKey;
 use crate::repo::media_storage_postgres::dto::MediaType;
 use crate::states::State;
+use crate::{adapter::music::common::SongInfo, handlers::root_handler::DialogueStore};
 use std::sync::Arc;
-use teloxide::types::{FileId, Message, User, UserId};
+use teloxide::Bot;
+use teloxide::payloads::{SendPhoto, SendPhotoSetters};
+use teloxide::requests::{MultipartRequest, Requester};
+use teloxide::types::{ChatId, FileId, InlineKeyboardMarkup, InputFile, Message, User, UserId};
 
 pub fn get_user_id_from_option(from: &Option<User>) -> Option<UserId> {
     from.as_ref().map(|u| u.id)
@@ -28,4 +31,17 @@ pub fn extract_media_file_id(msg: &Message) -> (Option<&FileId>, Option<MediaTyp
             None => (None, None),
         },
     }
+}
+
+pub fn prepare_song_photo(
+    bot: &Bot,
+    chat_id: ChatId,
+    song_info: &SongInfo,
+    keyboard: InlineKeyboardMarkup,
+) -> MultipartRequest<SendPhoto> {
+    let caption = format!("{} - {}", song_info.artists.join(", "), song_info.song_name);
+
+    bot.send_photo(chat_id, InputFile::url(song_info.image_url.clone()))
+        .caption(caption)
+        .reply_markup(keyboard)
 }

@@ -4,6 +4,7 @@ use std::fmt::Display;
 use teloxide::types::{
     InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, KeyboardMarkup, ReplyMarkup,
 };
+use url::Url;
 
 const DEFAULT_REPLY_KEYBOARD_CHUNK_SIZE: usize = 3;
 const DEFAULT_INLINE_KEYBOARD_CHUNK_SIZE: usize = 4;
@@ -30,6 +31,23 @@ pub fn format_time_delta(td: Duration) -> String {
     let hours = td.num_hours() % 24;
     let minutes = td.num_minutes() % 60;
     format!("{days} дней, {hours} часов, {minutes} минут")
+}
+
+pub fn setup_inline_links_keyboard(links: &[(String, Url)]) -> Option<InlineKeyboardMarkup> {
+    if links.is_empty() {
+        return None;
+    }
+    let rows: Vec<Vec<InlineKeyboardButton>> = links
+        .chunks(2)
+        .map(|chunk| {
+            chunk
+                .iter()
+                .map(|elem| InlineKeyboardButton::url(elem.0.clone(), elem.1.clone()))
+                .collect()
+        })
+        .collect();
+
+    Some(InlineKeyboardMarkup::new(rows))
 }
 
 pub fn setup_inline_callback_keyboard<T: Display>(data: &[T]) -> Option<InlineKeyboardMarkup> {
