@@ -1,2 +1,2 @@
-pub mod links_getter;
+pub mod jam_share;
 pub mod dto;

@@ -4,7 +4,7 @@ use crate::adapter::{
     generation::open_ai_sdk::OpenAIClient,
     moka::TrackSearchCache,
     music::{
-        common::LinksGetter, links_getter::links_getter::JamShareLinksGetter,
+        common::LinksGetter, links_getter::jam_share::JamShareLinksGetter,
         searcher::ITunesMusicSearcher,
     },
     postgres::PgStore,
